@@ -6,7 +6,19 @@ import { apiFetch } from "../api/client";
 import EmptyState from "../components/EmptyState";
 import Modal from "../components/Modal";
 
-const emptyTask = () => ({ title: "", description: "", expected_answer: "any" });
+const emptyTask = () => ({
+  title: "",
+  description: "",
+  expected_answer: "any",
+  difficulty: "easy",
+  deadlineLocal: "",
+});
+
+const DIFF_OPTIONS = [
+  { id: "easy", label: "Лёгкое", cls: "diff-opt-easy" },
+  { id: "medium", label: "Среднее", cls: "diff-opt-medium" },
+  { id: "hard", label: "Сложное", cls: "diff-opt-hard" },
+];
 
 export default function TeacherTopicsPage({ notify }) {
   const [topics, setTopics] = useState([]);
@@ -57,6 +69,15 @@ export default function TeacherTopicsPage({ notify }) {
     if (taskBlocks.some((t) => !t.title.trim() || !t.description.trim())) {
       return notify("Заполните название и описание всех заданий");
     }
+
+    const preparedTasks = taskBlocks.map((t) => ({
+      title: t.title,
+      description: t.description,
+      expected_answer: t.expected_answer,
+      difficulty: t.difficulty || "easy",
+      deadline: t.deadlineLocal ? new Date(t.deadlineLocal).toISOString() : null,
+    }));
+
     setSaving(true);
     try {
       await apiFetch("/api/teacher/topics", {
@@ -64,7 +85,7 @@ export default function TeacherTopicsPage({ notify }) {
         body: JSON.stringify({
           topic: topicName,
           group_ids: selectedGroupIds,
-          tasks: taskBlocks,
+          tasks: preparedTasks,
         }),
       });
       setCreateOpen(false);
@@ -182,7 +203,7 @@ export default function TeacherTopicsPage({ notify }) {
           <div className="divider" />
 
           {taskBlocks.map((tb, idx) => (
-            <div key={idx} className="sub-item" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <div key={idx} className="sub-item" style={{ display: "flex", flexDirection: "column", gap: 9 }}>
               <div className="card-row">
                 <strong style={{ fontSize: 13 }}>Задание #{idx + 1}</strong>
                 {taskBlocks.length > 1 && (
@@ -195,18 +216,47 @@ export default function TeacherTopicsPage({ notify }) {
                   </button>
                 )}
               </div>
+
               <input
                 className="input"
                 placeholder="Название задания"
                 value={tb.title}
                 onChange={(e) => updateTask(idx, "title", e.target.value)}
               />
+
               <textarea
                 className="textarea"
-                placeholder="Описание задания..."
+                placeholder="Описание задания (ученик увидит его перед сдачей)..."
                 value={tb.description}
                 onChange={(e) => updateTask(idx, "description", e.target.value)}
               />
+
+              <div className="field">
+                <label>Сложность задания</label>
+                <div className="diff-picker">
+                  {DIFF_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      className={`diff-btn ${opt.cls} ${tb.difficulty === opt.id ? "active" : ""}`}
+                      onClick={() => updateTask(idx, "difficulty", opt.id)}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="field">
+                <label>Дедлайн (необязательно)</label>
+                <input
+                  type="datetime-local"
+                  className="input"
+                  value={tb.deadlineLocal}
+                  onChange={(e) => updateTask(idx, "deadlineLocal", e.target.value)}
+                />
+              </div>
+
               <select
                 className="select"
                 value={tb.expected_answer}

@@ -1,4 +1,5 @@
-export const tg = typeof window !== "undefined" && window.Telegram ? window.Telegram.WebApp : null;
+export const tg =
+  typeof window !== "undefined" && window.Telegram ? window.Telegram.WebApp : null;
 
 export async function apiFetch(path, options = {}) {
   const headers = {
@@ -19,10 +20,20 @@ export async function apiFetch(path, options = {}) {
 }
 
 export function openBotDeepLink(botUsername, payload, onFallback) {
-  if (botUsername && tg && tg.openTelegramLink) {
-    tg.openTelegramLink(`https://t.me/${botUsername}?start=${payload}`);
-    tg.close();
-  } else if (onFallback) {
-    onFallback();
+  const cleanUser = (botUsername || "").replace(/^@/, "").trim();
+  if (!cleanUser) {
+    if (onFallback) onFallback();
+    return;
+  }
+  const url = `https://t.me/${cleanUser}?start=${payload}`;
+  if (tg && typeof tg.openTelegramLink === "function") {
+    tg.openTelegramLink(url);
+    setTimeout(() => {
+      try {
+        tg.close();
+      } catch (_) {}
+    }, 180);
+  } else {
+    window.open(url, "_blank", "noopener,noreferrer");
   }
 }

@@ -578,3 +578,71 @@ body {
   background: var(--border);
   margin: 4px 0;
 }
+
+/* Difficulty badges & selector */
+.badge-diff-easy {
+  background: rgba(16, 185, 129, 0.16);
+  color: #10b981;
+}
+.badge-diff-medium {
+  background: rgba(245, 158, 11, 0.18);
+  color: #f59e0b;
+}
+.badge-diff-hard {
+  background: rgba(239, 68, 68, 0.18);
+  color: #ef4444;
+}
+
+.diff-picker {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.diff-btn {
+  padding: 8px 6px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.diff-opt-easy.active {
+  background: rgba(16, 185, 129, 0.2);
+  border-color: #10b981;
+  color: #10b981;
+}
+
+.diff-opt-medium.active {
+  background: rgba(245, 158, 11, 0.2);
+  border-color: #f59e0b;
+  color: #f59e0b;
+}
+
+.diff-opt-hard.active {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: #ef4444;
+  color: #ef4444;
+}
+
+.task-clickable {
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+
+.task-clickable:hover {
+  border-color: var(--accent);
+}
+
+.task-clickable:active {
+  transform: scale(0.99);
+}
+
+.task-expired {
+  opacity: 0.72;
+  border-color: rgba(239, 68, 68, 0.32);
+}
