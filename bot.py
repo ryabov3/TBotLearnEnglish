@@ -12,7 +12,7 @@ from aiogram.types import BotCommand, MenuButtonWebApp, WebAppInfo
 from loguru import logger
 
 import config.config as config
-from database.cache import close_redis, redis_fsm
+from database.cache import close_redis, redis_fsm, set_bot_username_cached
 from handlers.student import student_router
 from lexicon import LEXICON
 from middlewares import LoggingMiddleware, RegistrationCheckMiddleware
@@ -106,6 +106,9 @@ async def main():
 
     dp.include_router(student_router)
 
+    me = await bot.get_me()
+    if me.username:
+        await set_bot_username_cached(me.username)
     await set_bot_commands(bot)
     logger.info("🚀 Бот запущен!")
 

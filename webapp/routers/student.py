@@ -1,4 +1,6 @@
 # webapp/routers/student.py
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
 
@@ -27,6 +29,7 @@ async def api_student_topics(user: CachedUser = Depends(get_current_user)):
         )
         completed_ids = {r[0] for r in subs_res.all()}
 
+    now_utc = datetime.now(timezone.utc).replace(tzinfo=None)
     topics_map: dict[str, dict] = {}
     for t in all_tasks:
         entry = topics_map.setdefault(
@@ -40,10 +43,11 @@ async def api_student_topics(user: CachedUser = Depends(get_current_user)):
             },
         )
         is_done = t.id in completed_ids
+        is_expired = bool(t.deadline and now_utc > t.deadline)
         entry["total"] += 1
         if is_done:
             entry["completed"] += 1
-        elif entry["first_uncompleted_id"] is None:
+        elif not is_expired and entry["first_uncompleted_id"] is None:
             entry["first_uncompleted_id"] = t.id
         entry["tasks"].append(
             {
@@ -51,6 +55,9 @@ async def api_student_topics(user: CachedUser = Depends(get_current_user)):
                 "title": t.title,
                 "description": t.description,
                 "expected_answer": t.expected_answer,
+                "difficulty": t.difficulty or "easy",
+                "deadline": f"{t.deadline.isoformat()}Z" if t.deadline else None,
+                "is_expired": is_expired,
                 "has_media": bool(t.media_id),
                 "completed": is_done,
             }
@@ -95,6 +102,7 @@ async def api_student_submissions(user: CachedUser = Depends(get_current_user)):
                 "topic": task.topic,
                 "title": task.title,
                 "description": task.description,
+                "difficulty": task.difficulty or "easy",
                 "grade": sub.grade,
                 "teacher_comment": sub.teacher_comment,
                 "media_type": sub.media_type,

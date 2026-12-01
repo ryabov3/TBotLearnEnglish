@@ -1,5 +1,6 @@
 # webapp/routers/teacher.py
 from collections import defaultdict
+from datetime import timezone
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -199,6 +200,9 @@ async def api_teacher_create_topic(
                 continue
             affected_groups.add((group.class_name, group.group_name))
             for item in payload.tasks:
+                dl = item.deadline
+                if dl is not None and dl.tzinfo is not None:
+                    dl = dl.astimezone(timezone.utc).replace(tzinfo=None)
                 session.add(
                     Task(
                         teacher_id=user.id,
@@ -208,6 +212,8 @@ async def api_teacher_create_topic(
                         class_name=group.class_name,
                         group_name=group.group_name,
                         expected_answer=item.expected_answer,
+                        difficulty=item.difficulty,
+                        deadline=dl,
                     )
                 )
                 created_count += 1

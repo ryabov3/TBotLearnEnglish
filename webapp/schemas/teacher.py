@@ -1,5 +1,6 @@
 # webapp/schemas/teacher.py
-from typing import Literal
+from datetime import datetime
+from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -17,6 +18,8 @@ class TaskItemInput(BaseModel):
     title: str = Field(..., min_length=1, max_length=250)
     description: str = Field(..., min_length=1, max_length=3000)
     expected_answer: Literal["audio", "video", "any"] = "any"
+    difficulty: Literal["easy", "medium", "hard"] = "easy"
+    deadline: Optional[datetime] = None
 
 
 class CreateTopicRequest(BaseModel):

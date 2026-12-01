@@ -1,8 +1,17 @@
 # webapp/routers/profile.py
+import asyncio
+import json
+from urllib.request import urlopen
+
 from fastapi import APIRouter, Depends, HTTPException, status
 
 import config.config as config
-from database.cache import CachedUser, invalidate_user_cache
+from database.cache import (
+    CachedUser,
+    get_bot_username_cached,
+    invalidate_user_cache,
+    set_bot_username_cached,
+)
 from database.engine import SessionLocal
 from database.models import User
 from filters.name import is_valid_name, normalize_name
@@ -12,11 +21,36 @@ from webapp.schemas import ProfileUpdateRequest
 router = APIRouter(prefix="/api/me", tags=["profile"])
 
 
+def _fetch_bot_username_sync() -> str:
+    try:
+        url = f"https://api.telegram.org/bot{config.BOT_TOKEN}/getMe"
+        with urlopen(url, timeout=4) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+            if payload.get("ok"):
+                return (payload.get("result") or {}).get("username", "") or ""
+    except Exception:
+        pass
+    return ""
+
+
+async def _resolve_bot_username() -> str:
+    if config.BOT_USERNAME:
+        return config.BOT_USERNAME
+    cached = await get_bot_username_cached()
+    if cached:
+        return cached
+    fetched = await asyncio.to_thread(_fetch_bot_username_sync)
+    if fetched:
+        await set_bot_username_cached(fetched)
+    return fetched
+
+
 @router.get("")
 async def api_me(user: CachedUser = Depends(get_current_user)):
+    bot_username = await _resolve_bot_username()
     return {
         "user": user.to_dict(),
-        "bot_username": config.BOT_USERNAME,
+        "bot_username": bot_username,
     }
 
 

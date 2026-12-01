@@ -1,12 +1,12 @@
 # handlers/student.py
 """Основной роутер Telegram-бота: регистрация, запуск Web App, сдача и прослушивание медиа-ответов."""
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from aiogram import F, Router, types
 from aiogram.filters import CommandStart
 from aiogram.fsm.context import FSMContext
-from sqlalchemy import select
+from sqlalchemy import or_, select
 
 from config.config import ADMINS_ID, FOUNDERS_ID
 from database.cache import (
@@ -61,7 +61,19 @@ async def send_webapp_home(message: types.Message, first_name: str, role: str):
         )
 
 
+def is_task_expired(task) -> bool:
+    if not getattr(task, "deadline", None):
+        return False
+    now_utc = datetime.now(timezone.utc).replace(tzinfo=None)
+    return now_utc > task.deadline
+
+
 async def _send_task_to_student(message: types.Message, task, state: FSMContext):
+    if is_task_expired(task):
+        await message.answer(
+            LEXICON["task_deadline_expired"], reply_markup=get_open_webapp_kb()
+        )
+        return
     await message.answer(
         LEXICON["student_task_card"].format(
             topic=task.topic, title=task.title, description=task.description
@@ -380,6 +392,9 @@ async def receive_answer(message: types.Message, state: FSMContext):
     task = await get_task_cached(task_id)
     if not task:
         return await message.answer(LEXICON["task_not_found_or_deleted"])
+    if is_task_expired(task):
+        await state.set_state(None)
+        return await message.answer(LEXICON["task_deadline_expired"], reply_markup=get_open_webapp_kb())
 
     media_type = (
         "voice"
@@ -430,6 +445,13 @@ async def send_answer_to_db(callback: types.CallbackQuery, state: FSMContext):
     data = await state.get_data()
     task_id = data["current_task_id"]
     topic = data["current_topic"]
+    task_obj = await get_task_cached(task_id)
+    if not task_obj:
+        await state.set_state(None)
+        return await callback.message.answer(LEXICON["task_not_found_or_deleted"])
+    if is_task_expired(task_obj):
+        await state.set_state(None)
+        return await callback.message.answer(LEXICON["task_deadline_expired"], reply_markup=get_open_webapp_kb())
 
     async with SessionLocal() as session:
         user = await session.get(User, callback.from_user.id)
@@ -468,6 +490,7 @@ async def send_answer_to_db(callback: types.CallbackQuery, state: FSMContext):
                 Task.group_name == user.group_name,
                 Task.topic == topic,
                 Task.id.not_in(subq),
+                or_(Task.deadline == None, Task.deadline > datetime.now(timezone.utc).replace(tzinfo=None)),
             )
             .order_by(Task.id)
             .limit(1)
