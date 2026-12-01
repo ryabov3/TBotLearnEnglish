@@ -1,7 +1,9 @@
 # database/models.py
-from sqlalchemy import Integer, String, BigInteger, Text, ForeignKey, Boolean, Date
-from sqlalchemy.orm import declarative_base, Mapped, mapped_column
-from datetime import date
+from datetime import date, datetime
+from typing import Optional
+
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy.orm import Mapped, declarative_base, mapped_column
 
 Base = declarative_base()
 
@@ -39,14 +41,16 @@ class Task(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     teacher_id: Mapped[int] = mapped_column(BigInteger)
-    topic: Mapped[str] = mapped_column(String(255), default="Без темы") 
-    title: Mapped[str] = mapped_column(String(255)) 
+    topic: Mapped[str] = mapped_column(String(255), default="Без темы")
+    title: Mapped[str] = mapped_column(String(255))
     description: Mapped[str] = mapped_column(Text)
     media_id: Mapped[str] = mapped_column(String(255), nullable=True)
     media_type: Mapped[str] = mapped_column(String(50), nullable=True)
     class_name: Mapped[str] = mapped_column(String(50))
     group_name: Mapped[str] = mapped_column(String(50))
-    expected_answer: Mapped[str] = mapped_column(String(50), default="any") # audio, video, any
+    expected_answer: Mapped[str] = mapped_column(String(50), default="any")  # audio, video, any
+    difficulty: Mapped[str] = mapped_column(String(20), default="easy", server_default="easy")  # easy, medium, hard
+    deadline: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)  # UTC
 
 
 class Submission(Base):

@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import asdict, dataclass
-from datetime import date
+from datetime import date, datetime
 from typing import Optional
 from urllib.parse import quote
 
@@ -152,6 +152,8 @@ class CachedTask:
     class_name: str
     group_name: str
     expected_answer: str
+    difficulty: str = "easy"
+    deadline: Optional[datetime] = None
 
     @classmethod
     def from_orm(cls, task: Task) -> "CachedTask":
@@ -166,14 +168,33 @@ class CachedTask:
             class_name=task.class_name,
             group_name=task.group_name,
             expected_answer=task.expected_answer,
+            difficulty=getattr(task, "difficulty", None) or "easy",
+            deadline=getattr(task, "deadline", None),
         )
 
     def to_dict(self) -> dict:
-        return asdict(self)
+        data = asdict(self)
+        data["deadline"] = self.deadline.isoformat() if self.deadline else None
+        return data
 
     @classmethod
     def from_dict(cls, data: dict) -> "CachedTask":
-        return cls(**data)
+        raw_dl = data.get("deadline")
+        parsed_dl = datetime.fromisoformat(raw_dl) if raw_dl else None
+        return cls(
+            id=data["id"],
+            teacher_id=data["teacher_id"],
+            topic=data["topic"],
+            title=data["title"],
+            description=data["description"],
+            media_id=data.get("media_id"),
+            media_type=data.get("media_type"),
+            class_name=data["class_name"],
+            group_name=data["group_name"],
+            expected_answer=data.get("expected_answer", "any"),
+            difficulty=data.get("difficulty") or "easy",
+            deadline=parsed_dl,
+        )
 
 
 # ================= НИЗКОУРОВНЕВЫЕ ОПЕРАЦИИ С REDIS =================
@@ -455,3 +476,13 @@ async def invalidate_group_stats_cache(
 ) -> None:
     if class_name and group_name:
         await _cache_delete(_group_stats_key(teacher_id, class_name, group_name))
+
+
+# ================= МЕТАДАННЫЕ БОТА =================
+async def set_bot_username_cached(username: str) -> None:
+    if username:
+        await _cache_set("meta:bot_username", username.lstrip("@"), ttl=86400 * 7)
+
+
+async def get_bot_username_cached() -> Optional[str]:
+    return await _cache_get("meta:bot_username")
